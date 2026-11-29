@@ -50,6 +50,8 @@
   .plan { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; background: var(--white); }
   .plan.off { opacity: .6; }
   .plan-h .pill { white-space: nowrap; }
+  .rw .exp { color: var(--ink, #1f2a44); font-weight: 600; }
+  .rw .exp-soon { color: #b4232a; font-weight: 700; }
   .plan-h { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
   .it { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
   .it:first-of-type { margin-top: 8px; }
@@ -519,13 +521,18 @@
 
   function renderRewards() {
     var v = cur, items = [];
-    (v.welcome || []).forEach(function (w) { items.push({ code: w.code, name: 'Welcome ' + w.tierName + ': ' + w.gift + (w.cond ? ' — ' + w.cond : ''), stars: 0, ok: !w.locked, why: w.lockReason, min: w.minSpend || 0 }); });
-    if (v.birthday && v.birthday.available) items.push({ code: 'BIRTHDAY', name: 'ของขวัญเดือนเกิด: ' + v.birthday.gift + (v.birthday.cond ? ' — ' + v.birthday.cond : ''), stars: 0, ok: true, min: v.birthday.minSpend || 0 });
-    (v.annual || []).forEach(function (a) { if (a.available) items.push({ code: a.code, name: 'สิทธิ์ประจำปี: ' + a.gift, stars: 0, ok: true }); });
-    if (v.promoPass) items.push({ code: 'PROMOPASS', name: (v.promoPass.name || 'ตรวจสุขภาพฟรี') + ' (เหลือ ' + v.promoPass.remaining + '/' + v.promoPass.quota + ')' + (v.promoPass.desc ? ' — ' + v.promoPass.desc : ''), stars: 0, ok: v.promoPass.available, why: 'ใช้ครบแล้วปีนี้' });
+    // วันหมดอายุของสิทธิ์ (PP 29 พ.ย.: น้องบอกคนไข้ที่เคาน์เตอร์ได้) — Welcome = until ; วันเกิด = สิ้นเดือนเกิด ; ประจำปี/ตรวจสุขภาพ = 31 ธ.ค.
+    var yr = (v.today || '').slice(0, 4), yearEnd = yr + '-12-31';
+    var bdEnd = v.birthday ? yr + '-' + ('0' + v.birthday.month).slice(-2) + '-' + ('0' + new Date(Date.UTC(+yr, v.birthday.month, 0)).getUTCDate()).slice(-2) : '';
+    (v.welcome || []).forEach(function (w) { items.push({ code: w.code, name: 'Welcome ' + w.tierName + ': ' + w.gift + (w.cond ? ' — ' + w.cond : ''), stars: 0, ok: !w.locked, why: w.lockReason, min: w.minSpend || 0, exp: w.until }); });
+    if (v.birthday && v.birthday.available) items.push({ code: 'BIRTHDAY', name: 'ของขวัญเดือนเกิด: ' + v.birthday.gift + (v.birthday.cond ? ' — ' + v.birthday.cond : ''), stars: 0, ok: true, min: v.birthday.minSpend || 0, exp: bdEnd });
+    (v.annual || []).forEach(function (a) { if (a.available) items.push({ code: a.code, name: 'สิทธิ์ประจำปี: ' + a.gift, stars: 0, ok: true, exp: yearEnd }); });
+    if (v.promoPass) items.push({ code: 'PROMOPASS', name: (v.promoPass.name || 'ตรวจสุขภาพฟรี') + ' (เหลือ ' + v.promoPass.remaining + '/' + v.promoPass.quota + ')' + (v.promoPass.desc ? ' — ' + v.promoPass.desc : ''), stars: 0, ok: v.promoPass.available, why: 'ใช้ครบแล้วปีนี้', exp: v.promoPass.available ? yearEnd : '' });
     v.rewards.forEach(function (r) { items.push({ code: r.code, name: r.name, stars: r.stars, ok: r.canRedeem, why: !r.tierOk ? 'สำหรับ ' + r.minTier + '+' : 'ดาวไม่พอ', min: r.minSpend || 0 }); });
     $('rw-list').innerHTML = items.map(function (it) {
-      return '<div class="rw"><div class="n"><div>' + esc(it.name) + '</div><div class="xs muted">' + esc(it.code) + (it.stars ? ' · ' + it.stars + ' ดาว' : ' · ไม่ใช้ดาว') + '</div></div>' +
+      var left = it.exp && v.today ? dayDiff(v.today, it.exp) : null;
+      var expTxt = it.exp ? ' · <span class="' + (left !== null && left <= 14 ? 'exp-soon' : 'exp') + '">ใช้ได้ถึง ' + esc(d(it.exp)) + (left !== null && left <= 14 ? ' (เหลือ ' + (left <= 0 ? 'วันนี้วันสุดท้าย' : left + ' วัน') + ')' : '') + '</span>' : '';
+      return '<div class="rw"><div class="n"><div>' + esc(it.name) + '</div><div class="xs muted">' + esc(it.code) + (it.stars ? ' · ' + it.stars + ' ดาว' : ' · ไม่ใช้ดาว') + expTxt + '</div></div>' +
         (it.ok ? '<button class="btn sm" data-r="' + esc(it.code) + '" data-n="' + esc(it.name) + '" data-s="' + it.stars + '"' + (it.min > 0 ? ' data-min="' + it.min + '"' : '') + '>' + (it.stars ? 'แลก' : 'ใช้สิทธิ์') + '</button>' : '<span class="xs muted">' + esc(it.why) + '</span>') + '</div>';
     }).join('');
     $('rw-confirm').innerHTML = '';
