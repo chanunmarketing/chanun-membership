@@ -504,6 +504,9 @@
     if (v.birthday && v.birthday.available) av.push('<span class="pill ok">เดือนเกิด: ' + esc(v.birthday.gift) + '</span>');
     (v.annual || []).forEach(function (a) { if (a.available) av.push('<span class="pill ok">ประจำปี: ' + esc(a.gift) + '</span>'); });
     if (v.promoPass && v.promoPass.available) av.push('<span class="pill ok">' + esc(v.promoPass.name || 'ตรวจสุขภาพฟรี') + ' เหลือ ' + v.promoPass.remaining + ' ครั้ง</span>');
+    var go = v.gift && v.gift.opened;  // ของขวัญแคมเปญ (แกะกล่องในบัตร)
+    if (go && !go.used && !go.expired) av.push('<span class="pill ok">🎁 ' + esc(v.gift.title) + ': ' + esc(go.prize) + (go.value ? ' (มูลค่า ' + fmt(go.value) + ' บาท)' : '') + '</span>');
+    else if (v.gift && v.gift.canOpen) av.push('<span class="pill">🎁 ยังไม่ได้แกะ' + esc(v.gift.title) + ' — ชวนเปิดบัตรใน LINE แล้วแตะกล่อง</span>');
     if (v.stars.expiring) av.push('<span class="pill warn">' + v.stars.expiring.stars + ' ดาวหมดอายุหลัง ' + esc(d(v.stars.expiring.lastDay)) + '</span>');
     if (v.member.status === 'ระงับ') av.push('<span class="pill warn">บัญชีถูกระงับ</span>');
     $('m-avail').innerHTML = av.join('');
@@ -528,6 +531,8 @@
     if (v.birthday && v.birthday.available) items.push({ code: 'BIRTHDAY', name: 'ของขวัญเดือนเกิด: ' + v.birthday.gift + (v.birthday.cond ? ' — ' + v.birthday.cond : ''), stars: 0, ok: true, min: v.birthday.minSpend || 0, exp: bdEnd });
     (v.annual || []).forEach(function (a) { if (a.available) items.push({ code: a.code, name: 'สิทธิ์ประจำปี: ' + a.gift, stars: 0, ok: true, exp: yearEnd }); });
     if (v.promoPass) items.push({ code: 'PROMOPASS', name: (v.promoPass.name || 'ตรวจสุขภาพฟรี') + ' (เหลือ ' + v.promoPass.remaining + '/' + v.promoPass.quota + ')' + (v.promoPass.desc ? ' — ' + v.promoPass.desc : ''), stars: 0, ok: v.promoPass.available, why: 'ใช้ครบแล้วปีนี้', exp: v.promoPass.available ? yearEnd : '' });
+    var g = v.gift, go = g && g.opened;  // ของขวัญแคมเปญ: ดาว x2 ต้องคู่บิลวันนี้ (ระบบเติมดาวพิเศษให้)
+    if (go && !go.used) items.push({ code: go.code, name: '🎁 ' + g.title + ': ' + go.prize + (go.value ? ' (มูลค่า ' + fmt(go.value) + ' บาท)' : '') + (go.cond ? ' — ' + go.cond : ''), stars: 0, ok: !go.expired, why: 'หมดอายุแล้ว', min: go.x2 ? 1 : 0, exp: go.until });
     v.rewards.forEach(function (r) { items.push({ code: r.code, name: r.name, stars: r.stars, ok: r.canRedeem, why: !r.tierOk ? 'สำหรับ ' + r.minTier + '+' : 'ดาวไม่พอ', min: r.minSpend || 0 }); });
     $('rw-list').innerHTML = items.map(function (it) {
       var left = it.exp && v.today ? dayDiff(v.today, it.exp) : null;

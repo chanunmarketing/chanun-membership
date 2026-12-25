@@ -111,6 +111,14 @@
   parts.forEach(function (p, i) { var dt = ymd(-200 + i * 45); state.txs.push({ date: dt, amount: Math.round(total * p / 100) * 100, receipt: 'RE' + dt.replace(/-/g, '') + (2401 + i) }); });
   if (total >= 50000) state.rds.push({ date: ymd(-40), code: 'R09', name: 'HIFU U-One 100 shots', stars: 8 });
 
+  // ของขวัญแคมเปญ (demo): แกะได้ครั้งเดียว
+  var giftOpened = null;
+  var GIFT_DEMO = [['ดาว x2 ในบิลถัดไป', 0, 'ใช้กับบิลถัดไปที่มียอดตั้งแต่ 5,000 บาท', true], ['Vera 2 c.c. เลือกสูตรได้', 3900, 'ใช้ได้ในการมารับบริการครั้งถัดไป'], ['Signature IV Drip 120 ml', 1990, 'ใช้ได้ในการมารับบริการครั้งถัดไป']];
+  function giftView() {
+    var g = { campaign: 'XMAS26', title: 'ของขวัญคริสต์มาส', note: 'ของขวัญในแต่ละกล่องแตกต่างกัน · ใช้ได้ 1 สิทธิ์ต่อสมาชิก', openUntil: ymd(21), canOpen: !giftOpened };
+    if (giftOpened) g.opened = { code: 'GIFT-XMAS26', prize: giftOpened[0], value: giftOpened[1], cond: giftOpened[2], until: ymd(21), x2: !!giftOpened[3], used: state.rds.some(function (r) { return r.code === 'GIFT-XMAS26'; }), expired: false };
+    return g;
+  }
   function view(forStaff) {
     var cum = 0, earnedList = [];
     state.txs.forEach(function (t) { var b = Math.floor(cum / B); cum += t.amount; t.earned = Math.floor(cum / B) - b; });
@@ -144,6 +152,7 @@
     };
     if (forStaff) { v.member.phone = state.member.phone; v.member.hn = state.member.hn; v.member.status = 'ใช้งาน'; v.member.note = ''; }
     v.care = careView(forStaff);
+    v.gift = giftView();
     v.appointments = appts.filter(function (a) { return a.code === 'CH0007' && (forStaff || (a.date >= ymd(0) && a.status === 'นัดแล้ว')); }).map(function (a) { return apPub(a, forStaff); });
     return v;
   }
@@ -156,7 +165,8 @@
         try {
           var before;
           switch (b.action) {
-            case 'me': return resolve(state.registered ? { registered: true, view: view() } : { registered: false, profileName: 'Mint', publicInfo: { tiers: TIERS, bahtPerStar: B, terms: TERMS }, invite: b.inv ? { valid: b.inv.length >= 16 } : null });
+            case 'me': return resolve(state.registered ? { registered: true, view: view() } : { registered: false, profileName: 'Mint', publicInfo: { tiers: TIERS, bahtPerStar: B, terms: TERMS, gift: { title: 'ของขวัญคริสต์มาส' } }, invite: b.inv ? { valid: b.inv.length >= 16 } : null });
+            case 'giftOpen': if (!giftOpened) giftOpened = GIFT_DEMO[Math.floor(Math.random() * GIFT_DEMO.length)]; var gv = view(); return resolve({ view: gv, gift: gv.gift });
             case 'bookInfo': {
               var days = []; for (var i = 0; i < 14; i++) { var d = ymd(i), wd = new Date(d + 'T12:00:00Z').getUTCDay(), cl = wd === 2, wk = wd === 0 || wd === 6;
                 days.push({ date: d, closed: cl, reason: cl ? 'ปิดทุกวันอังคาร' : '', weekend: wk, periods: cl ? [] : (wk ? ['noon', 'evening', 'any'] : ['afternoon', 'evening', 'any']) }); }
@@ -192,6 +202,7 @@
               before = view(true);
               var code = b.rewardCode;
               if (code === 'PROMOPASS') { var vp = before.promoPass; if (!vp || !vp.available) fail('NOT_AVAILABLE', 'ใช้สิทธิ์ตรวจสุขภาพครบแล้ว'); state.rds.push({ date: ymd(0), code: code, name: 'ตรวจสุขภาพฟรี 18 รายการ', stars: 0 }); }
+              else if (code.indexOf('GIFT-') === 0) { state.rds.push({ date: ymd(0), code: code, name: 'ของขวัญคริสต์มาส: ' + giftOpened[0], stars: 0 }); }
               else if (code.indexOf('WELCOME-') === 0 || code === 'BIRTHDAY' || code.indexOf('ANNUAL-') === 0) { state.rds.push({ date: ymd(0), code: code, name: code === 'BIRTHDAY' ? 'ของขวัญวันเกิด' : code.indexOf('ANNUAL-') === 0 ? 'สิทธิ์ประจำปี ' + code.slice(7) : 'Welcome', stars: 0 }); }
               else { var rw = before.rewards.filter(function (r) { return r.code === code; })[0]; if (!rw || !rw.canRedeem) fail('NOT_ENOUGH', 'ดาวไม่พอ'); state.rds.push({ date: ymd(0), code: code, name: rw.name, stars: rw.stars }); }
               return resolve({ view: view(true), tierUp: false, starsBefore: before.stars.balance });
