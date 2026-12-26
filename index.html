@@ -139,6 +139,20 @@
   .care-next { margin-top: 8px; font-size: 13px; color: var(--blue); }
   .care-ask { border: 1px solid var(--blue); background: var(--white); }
   .care-ask p { font-size: 13px; color: var(--ink-2); white-space: pre-line; margin: 6px 0 14px; }
+  /* ผลแลป */
+  .lab-ask p { font-size: 13px; color: var(--ink-2); white-space: pre-line; margin: 6px 0 14px; }
+  .lab-day { border-top: 1px solid rgba(24,46,86,.08); }
+  .lab-day:first-child { border-top: 0; }
+  .lab-day summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: baseline; padding: 14px 0; color: var(--blue); font-weight: 500; font-size: 15px; }
+  .lab-day summary::-webkit-details-marker { display: none; }
+  .lab-day summary .xs { font-weight: 400; }
+  .lab-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 0; border-top: 1px dashed rgba(24,46,86,.1); font-size: 14px; }
+  .lab-row .v { text-align: right; font-family: 'Jost', 'Anuphan', sans-serif; font-size: 16px; color: var(--blue); white-space: nowrap; }
+  .lab-row .v small { font-size: 12px; color: var(--ink-2); margin-left: 3px; }
+  .lab-row .sub { grid-column: 1 / -1; font-size: 12px; color: var(--ink-2); }
+  .lab-row.out .v { color: #A4473C; }
+  .lab-flag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 10px; margin-left: 6px; background: rgba(164,71,60,.1); color: #A4473C; vertical-align: 2px; }
+  .lab-note { font-size: 12px; color: var(--ink-2); margin: 12px 0 2px; }
 
   /* ---------- Book (จองนัดใน 30 วินาที) ---------- */
   .bk-head { padding: 6px 0 14px; }
@@ -424,6 +438,16 @@
   <section class="section hidden" id="care-sec">
     <div class="section-head"><div class="eyebrow">การดูแลของคุณ</div><div class="xs muted en">Skin Journey</div></div>
     <div class="panel" id="care-list" style="padding-top:4px;padding-bottom:4px"></div>
+  </section>
+
+  <section class="section hidden" id="lab-sec">
+    <div class="section-head"><div class="eyebrow">ผลตรวจของฉัน</div><div class="xs muted en">Lab Results</div></div>
+    <div class="panel lab-ask hidden" id="lab-ask">
+      <div class="small" style="color:var(--blue);font-weight:500">ดูผลตรวจเลือดในบัตรสมาชิก</div>
+      <p id="lab-ask-text"></p>
+      <button class="btn block" type="button" id="lab-ok">ยินยอมและเปิดดูผลตรวจ</button>
+    </div>
+    <div class="panel hidden" id="lab-list" style="padding-top:2px;padding-bottom:10px"></div>
   </section>
 
   <section class="section">
@@ -799,6 +823,36 @@
       .catch(function (e) { toast(e.message || 'บันทึกไม่สำเร็จ', true); }).then(function () { b.disabled = false; });
   });
 
+  function renderLab(v) {
+    var L = v.lab;
+    $('lab-sec').classList.toggle('hidden', !L);
+    if (!L) return;
+    $('lab-ask').classList.toggle('hidden', !L.consentNeeded);
+    $('lab-list').classList.toggle('hidden', !!L.consentNeeded);
+    if (L.consentNeeded) { $('lab-ask-text').textContent = L.consentText || ''; return; }
+    var groups = L.results || [];
+    if (!groups.length) { $('lab-list').innerHTML = '<p class="small muted" style="margin:14px 0 6px">ยังไม่มีผลตรวจในบัตรค่ะ ผลจะขึ้นที่นี่เมื่อคลินิกลงผลแล้ว และจะแจ้งทาง LINE ให้นะคะ</p>'; return; }
+    $('lab-list').innerHTML = groups.map(function (g, gi) {
+      var out = g.items.filter(function (x) { return x.flag; }).length;
+      var rows = g.items.map(function (x) {
+        var flag = x.flag === 'H' ? '<span class="lab-flag">สูงกว่าเกณฑ์</span>' : x.flag === 'L' ? '<span class="lab-flag">ต่ำกว่าเกณฑ์</span>' : '';
+        var sub = [];
+        if (x.ref) sub.push('ค่าอ้างอิง ' + esc(x.ref));
+        if (x.prev) sub.push('ครั้งก่อน ' + esc(x.prev.value) + ' (' + esc(d(x.prev.date, { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'Asia/Bangkok' })) + ')');
+        return '<div class="lab-row' + (x.flag ? ' out' : '') + '"><div>' + esc(x.item) + flag + '</div>' +
+          '<div class="v">' + esc(x.value) + (x.unit ? '<small>' + esc(x.unit) + '</small>' : '') + '</div>' +
+          (sub.length ? '<div class="sub">' + sub.join(' · ') + '</div>' : '') + '</div>';
+      }).join('');
+      return '<details class="lab-day"' + (gi === 0 ? ' open' : '') + '><summary><span>ตรวจวันที่ ' + esc(d(g.date)) + '</span>' +
+        '<span class="xs muted">' + g.items.length + ' รายการ' + (out ? ' · นอกเกณฑ์ ' + out : '') + '</span></summary>' + rows + '</details>';
+    }).join('') + '<p class="lab-note">ค่าที่อยู่นอกเกณฑ์ไม่ได้แปลว่าผิดปกติเสมอไป คุณหมอจะอธิบายผลให้ค่ะ มีคำถามทักแชทได้เลยนะคะ</p>';
+  }
+  $('lab-ok').addEventListener('click', function () {
+    var b = this; b.disabled = true;
+    api({ action: 'labConsent', idToken: idToken }).then(function (res) { renderMember(res.view); toast('บันทึกแล้ว ขอบคุณค่ะ'); })
+      .catch(function (e) { toast(e.message || 'บันทึกไม่สำเร็จ', true); }).then(function () { b.disabled = false; });
+  });
+
   function apptDay(a) {
     var p = a.date.split('-');
     return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2], 5)).toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Bangkok' }) + ' · ' + a.time + ' น.';
@@ -819,6 +873,7 @@
     goDone = true;
     var el = null;
     if (GO === 'appt') el = $('next-appt');
+    else if (GO === 'lab') el = $('lab-sec').classList.contains('hidden') ? null : $('lab-sec');
     else if (GO === 'xmas') el = $('gift-sec').classList.contains('hidden') ? null : $('gift-sec');
     else if (GO === 'rewards') el = $('rewards');
     else if (/^(save|gift|access)$/.test(GO)) { el = document.querySelector('.tab[data-tab="' + GO + '"]'); if (el) el.click(); }
@@ -905,6 +960,7 @@
     current = v;
     renderGift(v);
     renderCare(v);
+    renderLab(v);
     renderNextAppt(v);
     var t = v.tier, light = isLight(t.color);
     var card = $('card');
