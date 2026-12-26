@@ -119,6 +119,18 @@
     if (giftOpened) g.opened = { code: 'GIFT-XMAS26', prize: giftOpened[0], value: giftOpened[1], cond: giftOpened[2], until: ymd(21), x2: !!giftOpened[3], used: state.rds.some(function (r) { return r.code === 'GIFT-XMAS26'; }), expired: false };
     return g;
   }
+  // ผลแลป (demo): ?lab=0 = ยังไม่ยินยอม
+  var labConsent = params.get('lab') !== '0';
+  function labView() {
+    if (!labConsent) return { consentNeeded: true, consentText: 'ยินยอมให้คลินิกแสดงผลตรวจทางห้องปฏิบัติการของคุณในบัตรสมาชิกนี้ และแจ้งเตือนทาง LINE เมื่อผลพร้อมค่ะ\nผลตรวจเห็นได้เฉพาะคุณ (ผ่านบัญชี LINE ของคุณ) และทีมแพทย์ของคลินิก\nยกเลิกความยินยอมได้ทุกเมื่อ โดยแจ้งแอดมินทางแชทนี้' };
+    var d1 = ymd(-6), d0 = ymd(-60);
+    var it = function (item, value, unit, ref, flag, prev) { return { item: item, value: value, unit: unit, ref: ref, flag: flag, prev: prev ? { date: d0, value: prev } : null }; };
+    return { results: [
+      { date: d1, items: [it('Vitamin D (25-OH)', '24', 'ng/mL', '30-100', 'L', '18'), it('Albumin', '4.6', 'g/dL', '3.5-5.2', ''), it('ALT', '22', 'U/L', '0-41', ''),
+        it('Cholesterol', '214', 'mg/dL', '< 200', 'H', '228'), it('HDL-C', '58', 'mg/dL', '> 40', ''), it('Glucose', '88', 'mg/dL', '70-99', ''), it('Creatinine', '0.82', 'mg/dL', '0.67-1.17', '')] },
+      { date: d0, items: [it('Vitamin D (25-OH)', '18', 'ng/mL', '30-100', 'L'), it('Cholesterol', '228', 'mg/dL', '< 200', 'H')] }
+    ] };
+  }
   function view(forStaff) {
     var cum = 0, earnedList = [];
     state.txs.forEach(function (t) { var b = Math.floor(cum / B); cum += t.amount; t.earned = Math.floor(cum / B) - b; });
@@ -153,6 +165,7 @@
     if (forStaff) { v.member.phone = state.member.phone; v.member.hn = state.member.hn; v.member.status = 'ใช้งาน'; v.member.note = ''; }
     v.care = careView(forStaff);
     v.gift = giftView();
+    if (!forStaff) v.lab = labView();
     v.appointments = appts.filter(function (a) { return a.code === 'CH0007' && (forStaff || (a.date >= ymd(0) && a.status === 'นัดแล้ว')); }).map(function (a) { return apPub(a, forStaff); });
     return v;
   }
@@ -211,6 +224,7 @@
               before = view(true); state.adjust += parseInt(b.stars, 10) || 0;
               return resolve({ view: view(true), tierUp: false, starsBefore: before.stars.balance });
             case 'careConsent': care.consent = true; return resolve({ registered: true, view: view() });
+            case 'labConsent': labConsent = true; return resolve({ registered: true, view: view() });
             case 'staff.careEnroll': enroll(String(b.program || '').toUpperCase(), b.receipt, b.interval); return resolve({ view: view(true) });
             case 'staff.careUse': {
               var pl = planOf(b.plan), st = planState(pl), it = st.items.filter(function (i) { return i.name === b.item; })[0];
