@@ -542,8 +542,10 @@
     }).join('');
     $('rw-confirm').innerHTML = '';
   }
+  var redeeming = false;  // กันกดแลกซ้ำระหว่างรอระบบบันทึก (PP 30 ธ.ค.)
   $('rw-list').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-r]'); if (!b) return;
+    if (redeeming) { toast('กำลังบันทึกรายการก่อนหน้า รอสักครู่ค่ะ', true); return; }
     var s = +b.dataset.s;
     if (b.dataset.min) {  // สิทธิ์ที่ต้องมียอดซื้อ (Welcome CLASSIC: ใบเสร็จวันไหนก็ได้ / ของขวัญวันเกิด, บัตรกำนัล ที่ตั้งขั้นต่ำ: บิลวันนี้) — ใส่ใบเสร็จ + ติ๊กยืนยัน (PP 26 พ.ย.)
       var mn = +b.dataset.min, anyDay = /^WELCOME-/.test(b.dataset.r);  // Welcome: ใบเสร็จวันไหนก็ได้ (PP 26 พ.ย.)
@@ -571,10 +573,11 @@
       if (!req.receipt) { toast('กรอกเลขใบเสร็จ' + (td ? 'ของวันนี้' : '') + 'ก่อน', true); $('wl-rc').focus(); return; }
       if (!req.confirmSpend) { toast('ติ๊กยืนยันว่าเจ้าของบัตรชำระเงิน' + td + 'แล้ว', true); return; }
     }
-    busy(b, true);
+    if (redeeming) return;
+    redeeming = true; busy(b, true);
     api(req).then(function (r) {
-      render(r.view); toast('บันทึกการแลกเรียบร้อย');
-    }).catch(function (err) { busy(b, false); onErr(err); });
+      redeeming = false; render(r.view); toast('บันทึกการแลกเรียบร้อย');
+    }).catch(function (err) { redeeming = false; busy(b, false); onErr(err); });
   });
 
   /* ---------- purchase ---------- */
