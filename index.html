@@ -396,6 +396,8 @@
       </div>
     </div>
   </section>
+  <!-- ของขวัญที่หมอมอบให้ ไม่ต้องกดรับ (PP 1 ม.ค. 2570) -->
+  <section class="section hidden" id="grant-sec"></section>
   <section class="section panel care-ask hidden" id="care-ask">
     <div class="eyebrow">อัปเดตข้อตกลงการใช้ข้อมูล</div>
     <p id="care-ask-text"></p>
@@ -717,6 +719,7 @@
     var bmon = BK.date ? ymdParts(BK.date).mon : (v.today ? +v.today.slice(5, 7) : 0);
     if (v.birthday && !v.birthday.usedThisYear && v.birthday.month === bmon) items.push(['ของขวัญเดือนเกิด: ' + esc(v.birthday.gift), esc(spendNeed(v.birthday.minSpend, v.birthday.cond) || v.birthday.cond || 'ใช้ได้ในเดือนเกิด')]);
     (v.annual || []).forEach(function (a) { if (a.available) items.push(['สิทธิ์ประจำปี: ' + esc(a.gift), 'ปีละ 1 ครั้ง']); });
+    (v.grants || []).forEach(function (g) { if (!g.used) items.push([esc(g.title) + ': ' + esc(g.gift), g.until ? 'ใช้ได้ถึง ' + esc(thd(g.until)) : '']); });
     if (v.promoPass && v.promoPass.available) items.push([esc(v.promoPass.name) + ' (เหลือ ' + v.promoPass.remaining + ' ครั้ง)', esc(v.promoPass.desc || '')]);
     var bal = (v.stars && v.stars.balance) || 0, can = (v.rewards || []).filter(function (r) { return r.canRedeem; }).sort(function (a, b) { return b.stars - a.stars; })[0];
     if (can) items.push(['ดาว ' + bal + ' ดวง แลกได้: ' + esc(can.name), 'บอกน้องที่เคาน์เตอร์ได้เลยค่ะ']);
@@ -956,9 +959,27 @@
   }
   $('gs-close').addEventListener('click', function () { $('gift-sheet').classList.add('hidden'); var el = $('gift-sec'); if (!el.classList.contains('hidden')) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
 
+  /* ---------------- ของขวัญมอบให้: แสดงทันที ไม่ต้องแกะ/กดรับ ---------------- */
+  var GIFT_ICO = '<svg class="ico" viewBox="0 0 120 120" aria-hidden="true"><rect x="24" y="56" width="72" height="52" rx="3" fill="#EFE9DE"/><rect x="54" y="56" width="12" height="52" fill="#C9B07A"/><rect x="18" y="40" width="84" height="18" rx="3" fill="#F6F4F0"/><rect x="54" y="40" width="12" height="18" fill="#C9B07A"/><path d="M60 40 C50 24 34 26 40 35 C43 40 53 41 60 40 Z" fill="#C9B07A"/><path d="M60 40 C70 24 86 26 80 35 C77 40 67 41 60 40 Z" fill="#B89A5E"/></svg>';
+  function renderGrants(v) {
+    var list = (v.grants || []).filter(function (g) { return !g.used; }), sec = $('grant-sec');
+    sec.classList.toggle('hidden', !list.length);
+    sec.innerHTML = list.map(function (g, i) {
+      return '<div class="gift-card"' + (i ? ' style="margin-top:12px"' : '') + '><div class="gift-mine">' + GIFT_ICO + '<div>' +
+        '<div style="font-size:12px;color:#E4D3A8;letter-spacing:.04em">' + esc(g.title) + '</div>' +
+        '<div class="prize">' + esc(g.gift) + '</div>' +
+        (g.value ? '<span class="gift-val">' + esc(giftVal(g.value)) + '</span>' : '') +
+        (g.msg ? '<div class="sub" style="margin-top:8px;white-space:pre-line">' + esc(g.msg) + '</div>' : '') +
+        (g.cond ? '<div class="sub" style="margin-top:6px;white-space:pre-line;opacity:.75">' + esc(g.cond) + '</div>' : '') +
+        '<div class="sub" style="margin-top:4px;opacity:.7">' + (g.until ? 'ใช้ได้ถึง ' + esc(d(g.until)) + ' · ' : '') + 'ไม่ต้องกดรับ แจ้งพนักงานพร้อมแสดง QR</div>' +
+        '</div></div></div>';
+    }).join('');
+  }
+
   function renderMember(v) {
     current = v;
     renderGift(v);
+    renderGrants(v);
     renderCare(v);
     renderLab(v);
     renderNextAppt(v);
